@@ -50,7 +50,7 @@ python3 selftest.py
 вставит текст через реальный Cmd+V в тестовое окно с проверкой.
 Если в конце `✅ END-TO-END OK` — всё работает.
 
-## Запуск
+## Запуск (из консоли)
 
 ```bash
 source venv/bin/activate
@@ -59,6 +59,31 @@ python3 main.py
 
 В меню-баре появится ⚪. Зажми правый Option, скажи фразу, отпусти — текст вставится.
 
+## Сборка нативного приложения (.app)
+
+Чтобы не держать открытый терминал — собери `.app` через py2app и положи в `/Applications`:
+
+```bash
+source venv/bin/activate
+pip install py2app
+python3 setup_app.py py2app
+open dist/WhisperClone.app          # проверить
+cp -r dist/WhisperClone.app /Applications/
+```
+
+`.app` получается лёгким (~120 МБ) — модель `ggml-large-v3-turbo.bin` в бандл
+не входит, а скачивается при первом запуске в
+`~/Library/Application Support/WhisperClone/models` (прогресс виден в меню-баре
+как `⬇️ NN%`). Настройки хранятся там же, в `config.yaml`.
+
+Приложению нужно один раз выдать разрешения (см. таблицу выше) — при первом
+запуске macOS сама покажет системные диалоги на Микрофон и Универсальный
+доступ; Мониторинг ввода иногда приходится включить вручную в Системных
+настройках, найдя `WhisperClone` в списке.
+
+Добавь в **Системные настройки → Основные → Элементы входа**, чтобы
+приложение стартовало автоматически при загрузке.
+
 ## Меню-бар
 
 - **Диктовка включена** — вкл/выкл push-to-talk
@@ -66,14 +91,17 @@ python3 main.py
 - **Пост-обработка LLM** — вкл/выкл чистку текста через Ollama
 - **Выход**
 
-Иконки: ⚪ готов · 🔴 запись · ⏳ обработка · ⏸ выключено.
-Настройки сохраняются в `config.yaml`.
+Иконки: ⚪ готов · 🔴 запись · ⏳ обработка · ⏸ выключено · ⬇️ N% скачивание модели.
+Настройки сохраняются в `~/Library/Application Support/WhisperClone/config.yaml`
+(в dev-режиме, `python3 main.py` из репозитория, при первом запуске туда же
+переносится старый `config.yaml`/модель из папки проекта, если они там есть).
 
 ## Настройка (config.yaml)
 
 ```yaml
 hotkey: alt_r          # правый Option; можно f5, caps_lock, alt_l и др.
-model_path: models/ggml-large-v3-turbo.bin
+model_path: ggml-large-v3-turbo.bin   # имя файла в папке models/ Application Support
+model_url: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
 language: auto         # auto / ru / en
 llm_enabled: true
 llm_model: qwen2.5:3b
@@ -81,8 +109,8 @@ llm_timeout: 10        # сек; не успел — вставляется те
 whisper_cli: whisper-cli  # фолбэк-бинарник, если pywhispercpp не собрался
 ```
 
-Если pynput не ловит правый Option на твоей macOS — поменяй `hotkey` на `f5`
-или `caps_lock`.
+Пример с дефолтами — `config.yaml.example`. Если pynput не ловит правый Option
+на твоей macOS — поменяй `hotkey` на `f5` или `caps_lock`.
 
 ## Фолбэк без pywhispercpp
 

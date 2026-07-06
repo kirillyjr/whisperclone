@@ -1,4 +1,17 @@
 """WhisperClone — офлайн голосовая диктовка в любое окно (меню-бар)."""
+import os
+
+# py2app сам прописывает SSL_CERT_FILE на заведомо несуществующий путь
+# ("openssl.ca/no-such-file" в __boot__.py) — из-за этого `import ollama`
+# падает на SSL при создании клиента на уровне модуля. Перезаписываем
+# на настоящий bundle сертификатов ДО первого импорта сетевых библиотек.
+try:
+    import certifi
+    os.environ["SSL_CERT_FILE"] = certifi.where()
+    os.environ.pop("SSL_CERT_DIR", None)
+except ImportError:
+    pass
+
 import queue
 import threading
 import time
@@ -8,6 +21,7 @@ import rumps
 import audio
 import config
 import inject
+import model_fetch
 import postprocess
 import transcribe
 from hotkey import HotkeyListener
@@ -49,8 +63,20 @@ class WhisperCloneApp(rumps.App):
             rumps.MenuItem("Выход", callback=self.quit_app),
         ]
 
-        # Модель грузится один раз при старте и живёт в памяти
-        transcribe.load_model(config.resolve_model_path(self.cfg), self.cfg["whisper_cli"])
+        # Модель грузится один раз при старте и живёт в памяти.
+        # Если модели ещё нет (первый запуск .app) — качаем с прогрессом в меню-баре.
+        model_path = config.resolve_model_path(self.cfg)
+        if not os.path.exists(model_path):
+            self.title = "⬇️ 0%"
+            rumps.notification(
+                "WhisperClone", "Скачиваю модель",
+                "Первый запуск: ggml-large-v3-turbo.bin (~1.5 ГБ). Это займёт пару минут.",
+            )
+            model_fetch.ensure_model(
+                model_path, self.cfg["model_url"],
+                on_progress=lambda f: setattr(self, "title", f"⬇️ {int(f * 100)}%"),
+            )
+        transcribe.load_model(model_path, self.cfg["whisper_cli"])
 
         self.listener = HotkeyListener(
             self.cfg["hotkey"], self.on_hotkey_press, self.on_hotkey_release
