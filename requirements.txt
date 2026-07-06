@@ -1,0 +1,8 @@
+rumps>=0.4
+pynput>=1.7
+sounddevice>=0.4
+numpy>=1.26
+pywhispercpp>=1.2
+ollama>=0.3
+pyperclip>=1.8
+PyYAML>=6.0
